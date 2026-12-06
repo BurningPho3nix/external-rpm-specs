@@ -26,7 +26,7 @@
 
 Name:           t3code
 Version:        %{app_version}
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Desktop UI for code agents such as Codex
 License:        MIT
 URL:            https://github.com/%{github_owner}/%{github_repo}
@@ -66,6 +66,14 @@ upstream release source tarball and installs it as a regular application.
 
 %prep
 %autosetup -n %{github_repo}-%{version}
+
+# Upstream's Linux artifact validation enforces a glibc ceiling matching its
+# Ubuntu 24.04 release runner. Fedora packages build natively in each target
+# chroot, so accept the glibc shipped by that Fedora release instead.
+glibc_ceiling="$(getconf GNU_LIBC_VERSION | awk '{print $2}')"
+test -n "$glibc_ceiling"
+sed -i "s/const GLIBC_BUILD_CEILING = \"[0-9.]*\";/const GLIBC_BUILD_CEILING = \"${glibc_ceiling}\";/" scripts/linux-glibc.ts
+grep -q "const GLIBC_BUILD_CEILING = \"${glibc_ceiling}\";" scripts/linux-glibc.ts
 
 %build
 export HOME="%{_builddir}/%{name}-%{version}-home"
@@ -250,6 +258,10 @@ install -pm0644 "assets/prod/black-universal-1024.png" \
 %{_libexecdir}/%{name}
 
 %changelog
+
+* Sun Dec 06 2026 Codex <codex@openai.com> - 0.1.14-2
+- Raise upstream's Linux glibc validation ceiling to the target Fedora
+  release's glibc so source-built native modules pass payload validation
 
 * Sun Dec 06 2026 Codex <codex@openai.com> - 0.1.14-1
 - Update to the latest non-nightly upstream release
